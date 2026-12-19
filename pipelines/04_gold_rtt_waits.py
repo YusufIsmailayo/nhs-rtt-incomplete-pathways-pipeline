@@ -63,6 +63,28 @@ def weighted_percentile(row, week_cols, pct):
     return weeks[-1] if weeks else np.nan
 
 
+TOTAL_TF_CODE = "C_999"  # each provider's "Total" row, which already sums its specialties
+
+
+def drop_total_rows(df, week_cols):
+    """Keep the specialty rows only, after checking they add up to each provider's Total row.
+
+    Summing the Total row together with the specialty rows counts every pathway twice.
+    """
+    is_total = df["treatment_function_code"].astype(str).str.strip() == TOTAL_TF_CODE
+    if not is_total.any():
+        raise ValueError(f"No {TOTAL_TF_CODE} (Total) rows found: check the treatment function codes")
+
+    pathways = df[week_cols].sum(axis=1)
+    published = pathways[is_total].groupby(df.loc[is_total, "provider_code"]).sum()
+    summed = pathways[~is_total].groupby(df.loc[~is_total, "provider_code"]).sum()
+    diff = (summed.reindex(published.index, fill_value=0) - published).abs()
+    if (diff > 0.5).any():
+        bad = diff[diff > 0.5].head()
+        raise ValueError(f"Specialty rows don't add up to the Total row for these providers:\n{bad}")
+    return df.loc[~is_total].copy()
+
+
 def build_gold(df, week_cols, snapshot_month):
     dims = ["region_code", "provider_code", "provider_name",
             "treatment_function_code", "treatment_function"]
@@ -102,10 +124,11 @@ def process_month(silver_path: Path):
     df = df[~df["provider_code"].astype(str).str.lower().isin(["nan", "none", ""])]
 
     week_cols = get_week_columns(df)
+    df = drop_total_rows(df, week_cols)
     gold = build_gold(df, week_cols, month)
 
     total    = gold["total_incomplete_pathways"].sum()
-    avg_comp = gold["pct_within_18w"].mean()
+    avg_comp = gold["total_within_18w"].sum() / total  # weighted by pathways, not a mean of rates
     lw52     = gold["total_52w_plus"].sum()
 
     print(f"    Total pathways   : {total:,.0f}")

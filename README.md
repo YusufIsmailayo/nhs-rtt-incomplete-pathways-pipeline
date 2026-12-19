@@ -1,6 +1,16 @@
 # NHS RTT Incomplete Pathways — Data Engineering Pipeline
 
-A production-style medallion architecture pipeline processing NHS Referral to Treatment (RTT) incomplete pathways data across England. Covers **~14 million patient pathways** across **140+ NHS trusts** and **18 treatment specialties**, with 3 months of trend data (March–May 2025).
+A production-style medallion architecture pipeline processing NHS Referral to Treatment (RTT) incomplete pathways data across England. Covers **about 7 million incomplete pathways** at **about 150 providers** and **23 treatment functions**, with 3 months of trend data (March–May 2025).
+
+## Correction (19 December 2026)
+
+An earlier version of this README said the pipeline covered about 14 million pathways. That was wrong: it counted every pathway twice.
+
+Each provider in NHS England's file has a "Total" row (code C_999) that already adds up its specialties, and the Gold step summed it together with the specialty rows. That doubled the total pathways, the 52+ week waits and the March–May change. The 18-week rate was unaffected, because the top and bottom of the percentage were both doubled. The trust and specialty findings were also unaffected, because the analysis step drops summary rows before ranking.
+
+Re-run on March 2025, the pipeline now gives 7,036,624 pathways (it gave 14,073,248) and 176,738 waiting 52+ weeks (it gave 353,476). The May figures below are the earlier ones halved: the Total rows exactly duplicate the specialty rows, so the doubling is exact. NHS England's published England total for March 2025 is higher, at 7,418,598, because it includes pathways that aren't in the provider table.
+
+The Gold step now drops the Total rows, and stops with an error unless each provider's specialty rows add up to its Total row. Its printed 18-week rate is now weighted by pathways rather than a simple average of rates.
 
 ---
 
@@ -16,11 +26,11 @@ This pipeline ingests the monthly RTT Excel releases published by NHS England, t
 
 | Metric | Value |
 |--------|-------|
-| Total incomplete pathways | 13,925,262 |
+| Total incomplete pathways | 6,962,631 |
 | 18-week compliance (national) | 59.9% |
 | NHS 18-week target | 92.0% |
-| Patients waiting 52+ weeks | 387,162 |
-| Change in 52w+ waits (Mar→May) | +33,686 |
+| Patients waiting 52+ weeks | 193,581 |
+| Change in 52w+ waits (Mar→May) | +16,843 |
 
 **Worst specialty:** Ear Nose and Throat — 28,377 patients waiting over a year (50.7% compliance)
 
@@ -144,9 +154,9 @@ Data covers provider-level and commissioner-level incomplete pathways by treatme
 
 ## Related Work
 
-- **Project 1:** [NHS Outpatient Attendance Pipeline — 226 million records](https://github.com/YusufIsmailayo/nhs-patient-flow-data-pipeline)
+- **Project 1:** [NHS Outpatient Attendance Pipeline — 113 million attendances](https://github.com/YusufIsmailayo/nhs-patient-flow-data-pipeline)
 - **This project on Medium:** [The NHS Postcode Lottery Is Real — I Built a Pipeline to Measure It](https://medium.com/towards-artificial-intelligence/the-nhs-postcode-lottery-is-real-i-built-a-pipeline-to-measure-it-04b343f7953e)
-- **Project 1 on Medium:** [I Processed 226 Million NHS Patient Records — Here's What I Found](https://medium.com/towards-artificial-intelligence/i-processed-226-million-nhs-patient-records-heres-what-i-found-c35455d3c5f1)
+- **Project 1 on Medium** (its 226 million figure is double-counted; see that repo's correction): [I Processed 226 Million NHS Patient Records — Here's What I Found](https://medium.com/towards-artificial-intelligence/i-processed-226-million-nhs-patient-records-heres-what-i-found-c35455d3c5f1)
 
 ---
 
